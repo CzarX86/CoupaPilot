@@ -238,9 +238,9 @@ def main() -> int:
         "WebView2 runtime: not bundled; it must already be available on Windows.",
         f"Startup log: {'PRESENT' if (BUNDLE_DIR / 'startup.log').is_file() else 'not created'}",
     ]
-    REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    REPORT.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
     print(f"Diagnostic report saved to: {REPORT.name}")
-    print("\n".join(lines))
+    print("\\n".join(lines))
     if missing or not main_file.is_file():
         return 1
     return 0
