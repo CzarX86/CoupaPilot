@@ -61,6 +61,10 @@ class AppAPI:
     def _is_python_portable() -> bool:
         return os.environ.get("COUPA_PYTHON_PORTABLE") == "1"
 
+    @staticmethod
+    def _is_windows_portable() -> bool:
+        return sys.platform.startswith("win") and bool(getattr(sys, "frozen", False))
+
     def _read_settings(self) -> Dict[str, Any]:
         settings = dict(self.DEFAULT_SETTINGS)
         if self._is_python_portable():
@@ -233,6 +237,7 @@ class AppAPI:
         settings = self._read_settings()
         settings["download_root"] = self.default_download_dir
         settings["python_portable"] = self._is_python_portable()
+        settings["windows_portable"] = self._is_windows_portable()
         settings["version"] = self._application_version()
         settings["auth_browsers"] = self.auth_service.browser_options(settings.get("auth_browser"))
         return settings

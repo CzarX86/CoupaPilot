@@ -176,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let completionStats = null;
     let pendingUpdate = null;
     let authInFlight = null;
-    let appSettings = { download_root: "", concurrency: 11, retry_attempts: 1, msg_processing: "convert_extract", deduplicate_files: true, auto_updates: true, retention: "all", auth_browser: "auto", language: "en", font_scale: 1.1, python_portable: false, version: "unknown" };
+    let appSettings = { download_root: "", concurrency: 11, retry_attempts: 1, msg_processing: "convert_extract", deduplicate_files: true, auto_updates: true, retention: "all", auth_browser: "auto", language: "en", font_scale: 1.1, python_portable: false, windows_portable: false, version: "unknown" };
     let journeyStep = 1;
     let journeyMaxStep = 1;
     let powerbiSupplierCache = [];
@@ -554,7 +554,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const footer = $("#input-method-footer");
         const nextButton = $("#btn-next-input");
         const hint = $("#input-method-hint");
-        if (powerbiPanel) powerbiPanel.hidden = !powerbiSelected;
+        if (powerbiPanel) powerbiPanel.hidden = Boolean(appSettings.windows_portable) || !powerbiSelected;
         if (excelPanel) excelPanel.hidden = !excelSelected;
         if (footer) footer.hidden = !selectedInputMethod;
         document.querySelectorAll("[data-input-method]").forEach((choice) => {
@@ -584,6 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function selectInputMethod(method) {
         if (!["powerbi", "excel"].includes(method)) return;
+        if (appSettings.windows_portable && method === "powerbi") return;
         const switchingSource = selectedInputMethod && selectedInputMethod !== method;
         const powerBIStateMustBeDiscarded = method === "excel" && (
             selectedInputSource === "powerbi" || powerbiPreviewRows.length || powerbiSourceMetadata
@@ -597,6 +598,27 @@ document.addEventListener("DOMContentLoaded", () => {
         if (method === "powerbi") {
             setPowerBIMessage("Choose filters and fetch the PO list.");
         }
+    }
+
+    function applyWindowsPortableProfile() {
+        const windowsPortable = Boolean(appSettings.windows_portable);
+        const labButton = $("#btn-lab");
+        const powerBIMethod = $("[data-input-method='powerbi']");
+        if (labButton) labButton.hidden = windowsPortable;
+        if (powerBIMethod) powerBIMethod.hidden = windowsPortable;
+
+        if (!windowsPortable) return;
+        if (selectedInputMethod === "powerbi") {
+            if (selectedFilePath) {
+                selectedInputMethod = "excel";
+                selectedInputSource = "file";
+                powerbiSourceMetadata = null;
+            } else {
+                selectInputMethod("excel");
+                return;
+            }
+        }
+        updateInputMethodUI();
     }
 
     function setPowerBIMessage(message, tone = "") {
@@ -2421,6 +2443,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const visitedScreens = new Set(["new"]);
 
     function showScreen(screenKey) {
+        if (screenKey === "lab" && appSettings.windows_portable) screenKey = "new";
         // While a download is running the New Run journey must stay locked:
         // the user can only watch Active run or browse history/settings.
         if (screenKey === "new" && runInProgress) {
@@ -3042,6 +3065,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function setFile(filePath, fileName, fileSize, inputSource = "file") {
+        if (appSettings.windows_portable && inputSource === "powerbi") inputSource = "file";
         if (generatedTemplatePath && String(filePath || "") !== String(generatedTemplatePath)) generatedTemplatePath = null;
         selectedInputSource = inputSource;
         selectedInputMethod = inputSource === "powerbi" ? "powerbi" : "excel";
@@ -4215,12 +4239,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function loadSettings() {
         if (!hasApi("get_app_settings")) {
+            applyWindowsPortableProfile();
             renderConcurrencyEstimate();
             return;
         }
         const result = await api().get_app_settings();
-        if (!result) return;
+        if (!result) {
+            applyWindowsPortableProfile();
+            return;
+        }
         appSettings = { ...appSettings, ...result };
+        applyWindowsPortableProfile();
         $("#settings-language").value = appSettings.language || "en";
         $("#settings-font-scale").value = String(appSettings.font_scale || 1.1);
         applyFontScale();
