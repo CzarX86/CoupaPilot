@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - windows
+          - python-portable-test
           - macos
           - all
   push:
@@ -102,6 +103,60 @@ jobs:
           path: ContractDownloader/dist/ContractDownloader-windows-python-portable-x64.zip
           if-no-files-found: error
           retention-days: 14
+
+  build-python-portable-test:
+    name: Build Windows Python portable test ZIP
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'python-portable-test'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Build Python portable bundle
+        run: uv run --no-project --python ${{ env.PYTHON_VERSION }} python build_python_portable.py
+        env:
+          COUPA_PORTABLE_BUNDLE_NAME: ContractDownloader-python-portable-test
+
+      - name: Verify runtime signatures and safe launcher
+        shell: pwsh
+        run: |
+          $root = "dist/ContractDownloader-python-portable-test"
+          foreach ($name in @("python.exe", "pythonw.exe")) {
+            $signature = Get-AuthenticodeSignature "$root/runtime/$name"
+            if ($signature.Status -ne "Valid") {
+              throw "Official Python signature is invalid for $name"
+            }
+          }
+          $launcher = Get-Content "$root/01_Executar_ContractDownloader.cmd" -Raw
+          if ($launcher -match "ExecutionPolicy Bypass|Unblock-File|zone-unblocked") {
+            throw "Launcher contains a Windows policy bypass or file-unblocking command"
+          }
+          Get-Item "$root/01_Executar_ContractDownloader.cmd", "$root/02_Diagnostico_ContractDownloader.cmd" | Format-Table Name,Length
+
+      - name: Package test ZIP
+        shell: pwsh
+        run: |
+          Push-Location dist/ContractDownloader-python-portable-test
+          Compress-Archive -Path * -DestinationPath ../ContractDownloader-windows-python-portable-test.zip -Force
+          Pop-Location
+
+      - name: Upload test ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-downloader-windows-python-portable-test
+          path: ContractDownloader/dist/ContractDownloader-windows-python-portable-test.zip
+          if-no-files-found: error
+          retention-days: 7
 
   build-macos:
     name: Build macOS application

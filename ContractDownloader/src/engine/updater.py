@@ -247,9 +247,15 @@ def apply_update_and_restart(new_payload: str) -> None:
                 raise OSError("The update is not a Python portable package.")
             target = portable_root
             backup = target.with_name(f".{target.name}.backup")
-            launcher = target / "Start-ContractDownloader.cmd"
-            if not launcher.is_file():
-                launcher = target / "Start-Contract.cmd"
+            launcher_candidates = (
+                target / "01_Executar_ContractDownloader.cmd",
+                target / "Start-ContractDownloader.cmd",
+                target / "Start-Contract.cmd",
+            )
+            launcher = next(
+                (candidate for candidate in launcher_candidates if candidate.is_file()),
+                launcher_candidates[0],
+            )
             staging = payload.parent
             script = "\n".join([
                 "@echo off",

@@ -24,7 +24,9 @@ DIST_DIR = PROJECT_ROOT / "dist"
 PRODUCT_NAME = "Contract Downloader"
 PRODUCT_SLUG = "ContractDownloader"
 PRODUCT_VERSION = (PROJECT_ROOT / ".version").read_text(encoding="utf-8").strip() if (PROJECT_ROOT / ".version").exists() else "1.0.0"
-BUNDLE_NAME = "ContractDownloader-python-portable"
+BUNDLE_NAME = os.environ.get(
+    "COUPA_PORTABLE_BUNDLE_NAME", "ContractDownloader-python-portable"
+)
 BUNDLE_DIR = DIST_DIR / BUNDLE_NAME
 RUNTIME_DIR = BUNDLE_DIR / "runtime"
 APP_DIR = BUNDLE_DIR / "app"
@@ -154,28 +156,111 @@ except Exception:
 ''',
         encoding="utf-8",
     )
-    (BUNDLE_DIR / "Start-ContractDownloader.cmd").write_text(
+    (BUNDLE_DIR / "01_Executar_ContractDownloader.cmd").write_text(
         "@echo off\r\n"
         "setlocal\r\n"
         "set \"COUPA_PYTHON_PORTABLE=1\"\r\n"
-        "set \"COUPA_BUNDLE_DIR=%~dp0\"\r\n"
         "cd /d \"%~dp0\"\r\n"
-        "if not exist \"%~dp0.zone-unblocked\" (\r\n"
-        "  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference = 'Stop'; try { Get-ChildItem -LiteralPath $env:COUPA_BUNDLE_DIR -Recurse -File | Unblock-File; Set-Content -LiteralPath (Join-Path $env:COUPA_BUNDLE_DIR '.zone-unblocked') -Value 'ok' -Encoding ascii; exit 0 } catch { $_ | Out-File -FilePath (Join-Path $env:COUPA_BUNDLE_DIR 'startup.log') -Append; exit 1 }\"\r\n"
-        "  if errorlevel 1 (echo Could not prepare the portable files. See startup.log. & pause & exit /b 1)\r\n"
-        ")\r\n"
         "if not exist \"%~dp0runtime\\pythonw.exe\" (echo Portable Python runtime was not found. & pause & exit /b 1)\r\n"
         "start \"Contract Downloader\" \"%~dp0runtime\\pythonw.exe\" \"%~dp0app\\launcher.py\"\r\n"
         "exit /b 0\r\n",
         encoding="ascii",
     )
-    (BUNDLE_DIR / "ContractDownloader-Diagnostics.cmd").write_text(
+    (APP_DIR / "diagnostics.py").write_text(
+        '''from __future__ import annotations
+
+import importlib.util
+import os
+import platform
+import sys
+from pathlib import Path
+
+BUNDLE_DIR = Path(__file__).resolve().parent.parent
+REPORT = BUNDLE_DIR / "02_Diagnostico_ContractDownloader.txt"
+REQUIRED_MODULES = (
+    "bs4",
+    "extract_msg",
+    "fpdf",
+    "httpx",
+    "lxml",
+    "openpyxl",
+    "pandas",
+    "pyxlsb",
+    "selenium",
+    "truststore",
+    "webview",
+)
+
+
+def _edge_path() -> Path | None:
+    roots = (
+        os.environ.get("PROGRAMFILES(X86)"),
+        os.environ.get("PROGRAMFILES"),
+        os.environ.get("LOCALAPPDATA"),
+    )
+    for root in roots:
+        if not root:
+            continue
+        candidate = Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def main() -> int:
+    missing = []
+    for name in REQUIRED_MODULES:
+        try:
+            if importlib.util.find_spec(name) is None:
+                missing.append(name)
+        except (ImportError, ModuleNotFoundError, ValueError):
+            missing.append(name)
+    edge_path = _edge_path()
+    selenium_cache = Path.home() / ".cache" / "selenium"
+    driver_cached = selenium_cache.exists() and any(
+        path.is_file() and "msedgedriver" in path.name.lower()
+        for path in selenium_cache.rglob("*")
+    )
+    main_file = BUNDLE_DIR / "app" / "src" / "main.py"
+    lines = [
+        "Contract Downloader portable diagnostic",
+        f"Python: {sys.version.split()[0]}",
+        f"Architecture: {platform.machine()}",
+        f"Windows: {platform.platform()}",
+        f"Application entrypoint: {'OK' if main_file.is_file() else 'MISSING'}",
+        f"Python packages: {'MISSING: ' + ', '.join(missing) if missing else 'OK'}",
+        f"Microsoft Edge: {'FOUND' if edge_path else 'NOT FOUND'}",
+        (
+            "EdgeDriver cache: PRESENT"
+            if driver_cached
+            else "EdgeDriver cache: ABSENT; Selenium may try to download it on first use"
+        ),
+        "WebView2 runtime: not bundled; it must already be available on Windows.",
+        f"Startup log: {'PRESENT' if (BUNDLE_DIR / 'startup.log').is_file() else 'not created'}",
+    ]
+    REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Diagnostic report saved to: {REPORT.name}")
+    print("\n".join(lines))
+    if missing or not main_file.is_file():
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+''',
+        encoding="utf-8",
+    )
+    (BUNDLE_DIR / "02_Diagnostico_ContractDownloader.cmd").write_text(
         "@echo off\r\n"
         "setlocal\r\n"
         "set \"COUPA_PYTHON_PORTABLE=1\"\r\n"
         "cd /d \"%~dp0\"\r\n"
-        "\"%~dp0runtime\\python.exe\" -c \"import importlib.util, pathlib, sys; required=('webview','pandas','selenium','openpyxl','truststore'); missing=[name for name in required if importlib.util.find_spec(name) is None]; app=pathlib.Path(sys.argv[1]); app_missing=not (app/'src'/'main.py').is_file(); print('Portable runtime:', sys.version.split()[0]); print('Application files:', 'MISSING' if app_missing else 'OK'); print('Dependencies:', 'MISSING: '+', '.join(missing) if missing else 'OK'); raise SystemExit(1 if (missing or app_missing) else 0)\" \"%~dp0app\"\r\n"
-        "pause\r\n",
+        "if not exist \"%~dp0runtime\\python.exe\" (echo Portable Python runtime was not found. & pause & exit /b 1)\r\n"
+        "\"%~dp0runtime\\python.exe\" \"%~dp0app\\diagnostics.py\"\r\n"
+        "set \"RESULT=%ERRORLEVEL%\"\r\n"
+        "pause\r\n"
+        "exit /b %RESULT%\r\n",
         encoding="ascii",
     )
     (BUNDLE_DIR / "contract-downloader.json").write_text(
@@ -188,6 +273,8 @@ except Exception:
                 "architecture": "x86_64",
                 "automatic_update_check_default": False,
                 "manual_updates": True,
+                "launcher": "01_Executar_ContractDownloader.cmd",
+                "diagnostics": "02_Diagnostico_ContractDownloader.cmd",
             },
             indent=2,
         ),
@@ -196,9 +283,11 @@ except Exception:
     (BUNDLE_DIR / "LEIA-ME.txt").write_text(
         "Contract Downloader - Windows portable edition\n"
         "===============================================\n\n"
-        "Leia as instruções do arquivo INSTRUCOES_CONTRACT_DOWNLOADER.md antes de iniciar.\n\n"
-        "Não é necessário instalar Python ou executar como administrador.\n"
-        "Se o aplicativo não abrir, verifique startup.log nesta pasta.\n",
+        "Extraia todo o ZIP e abra 01_Executar_ContractDownloader.cmd.\n\n"
+        "Python e as bibliotecas Python já estão incluídos. Não é necessário instalar Python.\n"
+        "O launcher não altera políticas do Windows nem desbloqueia arquivos.\n"
+        "Se o aplicativo não abrir, execute 02_Diagnostico_ContractDownloader.cmd.\n"
+        "WebView2 e Microsoft Edge continuam sendo dependências do Windows.\n",
         encoding="utf-8",
     )
     shutil.copy2(

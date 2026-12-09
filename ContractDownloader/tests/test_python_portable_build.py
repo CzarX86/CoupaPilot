@@ -33,18 +33,18 @@ def test_portable_launcher_uses_official_pythonw_and_manual_updates(monkeypatch,
 
     portable._write_launchers()
 
-    launcher = (bundle / "Start-ContractDownloader.cmd").read_text(encoding="ascii")
+    launcher = (bundle / "01_Executar_ContractDownloader.cmd").read_text(encoding="ascii")
     python_launcher = (app / "launcher.py").read_text(encoding="utf-8")
     metadata = json.loads((bundle / "contract-downloader.json").read_text(encoding="utf-8"))
     assert "COUPA_PYTHON_PORTABLE=1" in launcher
-    assert "Unblock-File" in launcher
-    assert ".zone-unblocked" in launcher
+    assert "ExecutionPolicy Bypass" not in launcher
+    assert "Unblock-File" not in launcher
+    assert ".zone-unblocked" not in launcher
     assert "runtime\\pythonw.exe" in launcher
     assert "Contract Downloader" in launcher
-    assert "startup.log" in launcher
-    diagnostics = (bundle / "ContractDownloader-Diagnostics.cmd").read_text(encoding="ascii")
-    assert "find_spec" in diagnostics
-    assert "import src.main" not in diagnostics
+    diagnostics = (bundle / "02_Diagnostico_ContractDownloader.cmd").read_text(encoding="ascii")
+    assert "diagnostics.py" in diagnostics
+    assert (app / "diagnostics.py").is_file()
     assert (bundle / "LEIA-ME.txt").is_file()
     assert (bundle / "INSTRUCOES_CONTRACT_DOWNLOADER.md").is_file()
     assert "runpy.run_path" in python_launcher

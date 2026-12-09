@@ -14,14 +14,16 @@ Não renomeie nem remova as pastas `runtime` e `app`.
 
 Abra duas vezes o arquivo:
 
-`Start-ContractDownloader.cmd`
+`01_Executar_ContractDownloader.cmd`
 
-Não é necessário instalar Python, instalar bibliotecas ou executar como administrador.
+O ZIP inclui o runtime Python e as bibliotecas do aplicativo. Não é necessário instalar Python ou bibliotecas no computador.
 
-Somente na primeira abertura de uma pasta extraída, o Windows pode demorar alguns segundos para preparar os arquivos; as próximas aberturas pulam essa etapa.
+O launcher não altera políticas do Windows e não desbloqueia arquivos.
 Durante os downloads, o processo auxiliar roda sem abrir uma janela de terminal; o painel de logs permanece dentro do aplicativo.
 
-Para uma distribuição com aparência nativa do Windows, use `ContractDownloader.exe` quando ele estiver disponível. Esse executável pode ser fixado na barra de tarefas e usa o ícone do aplicativo. O arquivo `Start-ContractDownloader.cmd` continua sendo o launcher da edição Python portátil.
+Para uma distribuição com aparência nativa do Windows, use `ContractDownloader.exe` quando ele estiver disponível. Esse executável pode ser fixado na barra de tarefas e usa o ícone do aplicativo. O arquivo `01_Executar_ContractDownloader.cmd` inicia a edição Python portátil.
+
+O pacote inclui as bibliotecas Python, mas não inclui o Microsoft Edge, o runtime WebView2 nem o EdgeDriver. O Selenium pode tentar obter um EdgeDriver compatível no primeiro uso; essa etapa depende da rede e das políticas locais.
 
 Para gerar esse executável em uma máquina Windows de desenvolvimento, execute `build_windows.cmd` na pasta do projeto. O resultado fica em `dist\ContractDownloader.exe`; o build deve ser feito no próprio Windows para incluir as dependências nativas corretas.
 
@@ -64,15 +66,16 @@ O arquivo original de input é preservado durante a execução. Inputs de execu�
 ## 6. Se o aplicativo não abrir
 
 1. Verifique o arquivo `startup.log` na pasta do aplicativo.
-2. Execute `ContractDownloader-Diagnostics.cmd`.
-3. Envie o conteúdo de `startup.log` e o relatório de diagnóstico para a equipe de suporte.
+2. Execute `02_Diagnostico_ContractDownloader.cmd`.
+3. Consulte `02_Diagnostico_ContractDownloader.txt` e `startup.log`, se existir.
 
 Não apague `runtime`, `app` ou os arquivos `.cmd`.
 
 ## 7. Arquivos importantes
 
-- `Start-ContractDownloader.cmd`: inicia o aplicativo.
-- `ContractDownloader-Diagnostics.cmd`: gera um diagnóstico do ambiente.
+- `01_Executar_ContractDownloader.cmd`: inicia o aplicativo.
+- `02_Diagnostico_ContractDownloader.cmd`: verifica as bibliotecas incluídas e registra informações do ambiente.
+- `02_Diagnostico_ContractDownloader.txt`: relatório criado pelo diagnóstico.
 - `startup.log`: registra problemas de inicialização.
 - `runtime`: Python portátil usado pelo aplicativo.
 - `app`: arquivos do Contract Downloader.

@@ -11,9 +11,9 @@ Na primeira autenticação, feche todas as janelas do Edge somente quando o apli
 ## Execução portátil
 
 ```text
-Start-ContractDownloader.cmd
+01_Executar_ContractDownloader.cmd
 ```
 
-Não é necessário instalar Python, bibliotecas ou executar como administrador. A distribuição oficial usa `ContractDownloader.exe` no Windows quando disponível.
+O ZIP Python portátil inclui o runtime Python e as bibliotecas do aplicativo. Não é necessário instalar Python ou bibliotecas no computador. A distribuição principal continua sendo `ContractDownloader.exe` quando disponível.
 
 Consulte [`docs/INSTRUCOES_CONTRACT_DOWNLOADER.md`](docs/INSTRUCOES_CONTRACT_DOWNLOADER.md) para o fluxo completo e [`docs/authentication-architecture.md`](docs/authentication-architecture.md) para os estados HIL e a política de sessão.
